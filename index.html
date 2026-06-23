@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TG Mini App Professional Admin Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f6f9; margin: 0; padding: 15px; }
+        .container { max-width: 650px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #1a1a1a; margin-bottom: 25px; }
+        .user-card { border: 1px solid #e0e0e0; padding: 20px; margin-bottom: 20px; border-radius: 10px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 14px; margin-bottom: 15px; background: #fdfdfd; padding: 10px; border-radius: 6px; border: 1px dashed #ddd; }
+        .info-label { font-weight: bold; color: #555; }
+        .info-val { color: #000; }
+        .control-panel { display: flex; gap: 10px; align-items: center; background: #f8f9fa; padding: 12px; border-radius: 6px; margin-bottom: 15px; }
+        input[type="number"], input[type="text"] { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; width: 100%; max-width: 140px; }
+        button { padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 14px; transition: 0.2s; }
+        .btn-update { background-color: #28a745; color: white; }
+        .btn-update:hover { background-color: #218838; }
+        .withdraw-section { border-top: 2px solid #007bff; background: #f0f7ff; padding: 15px; border-radius: 6px; margin-top: 10px; }
+        .withdraw-title { font-weight: bold; color: #007bff; font-size: 15px; margin-bottom: 10px; border-bottom: 1px solid #bce0ff; padding-bottom: 5px; }
+        .withdraw-card { background: white; border: 1px solid #bce0ff; padding: 10px; margin-bottom: 8px; border-radius: 4px; font-size: 13px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>টেলিগ্রাম মিনি অ্যাপ মাস্টার কন্ট্রোল প্যানেল</h2>
+    <div id="main-dashboard">ইউজার ডেটা প্রসেস হচ্ছে...</div>
+</div>
+
+<script>
+    // ফায়ারবেস থেকে সম্পূর্ণ ডেটা লোড করার মেইন ফাংশন
+    async function loadDashboard() {
+        try {
+            const res = await fetch('/api/users');
+            const data = await res.json();
+            const dashboardDiv = document.getElementById('main-dashboard');
+            dashboardDiv.innerHTML = '';
+
+            if (!data.success || !data.users || Object.keys(data.users).length === 0) {
+                dashboardDiv.innerHTML = '<p style="text-align:center; color: #666;">ডাটাবেজে কোনো ইউজার ডাটা পাওয়া যায়নি।</p>';
+                return;
+            }
+
+            // প্রতিটি ইউজার লুপ হচ্ছে
+            Object.keys(data.users).forEach(userId => {
+                const user = data.users[userId];
+                const card = document.createElement('div');
+                card.className = 'user-card';
+
+                // ইউজারের বেসিক ইনফরমেশন গ্রিড তৈরি
+                let htmlContent = `
+                    <div class="info-grid">
+                        <div><span class="info-label">Telegram ID:</span> <span class="info-val">${userId}</span></div>
+                        <div><span class="info-label">First Name:</span> <span class="info-val" style="color: #28a745; font-weight:bold;">${user.telegram_first_name || 'N/A'}</span></div>
+                        <div><span class="info-label">Username:</span> <span class="info-val" style="color: #007bff;">@${user.telegram_user_name || 'N/A'}</span></div>
+                        <div><span class="info-label">Current Balance:</span> <span class="info-val" style="font-weight:bold; color:#ff8800;">${user.balance || 0}</span></div>
+                        <div style="grid-column: span 2;"><span class="info-label">Last Login:</span> <span class="info-val" style="font-size:12px; color:#777;">${user.last_login || 'N/A'}</span></div>
+                    </div>
+                    
+                    <!-- ব্যালেন্স এবং তথ্য পরিবর্তন প্যানেল -->
+                    <div class="control-panel">
+                        <span style="font-size:13px; font-weight:bold; color:#444;">Edit Balance:</span>
+                        <input type="number" id="bal-input-${userId}" value="${user.balance || 0}">
+                        <button class="btn-update" onclick="updateField('${userId}', 'balance')">Save</button>
+                    </div>
+                `;
+
+                // ইউজারের ভেতরে 'withdrawals' রেকর্ড বা রিকোয়েস্ট থাকলে তা প্রসেস করা
+                if (user.withdrawals && Object.keys(user.withdrawals).length > 0) {
+                    htmlContent += `<div class="withdraw-section">
+                        <div class="withdraw-title">💰 Withdraw Records / Requests</div>`;
+                    
+                    Object.keys(user.withdrawals).forEach(withdrawId => {
+                        const withdraw = user.withdrawals[withdrawId];
+                        htmlContent += `
+                            <div class="withdraw-card">
+                                <strong>Request ID:</strong> ${withdrawId}<br>
+                                <strong>Amount:</strong> <span style="color:green; font-weight:bold;">${withdraw.amount || 0}</span> | 
+                                <strong>Method:</strong> ${withdraw.method || 'N/A'} | 
+                                <strong>Country:</strong> ${withdraw.country || 'N/A'}<br>
+                                <strong>Details/Number:</strong> ${withdraw.details || 'N/A'}<br>
+                                <strong>Timestamp:</strong> <span style="color:#666; font-size:11px;">${withdraw.timestamp || 'N/A'}</span><br>
+                                
+                                <!-- স্ট্যাটাস এডিট ও কন্ট্রোল প্যানেল -->
+                                <div style="margin-top:8px; display:flex; gap:5px; align-items:center;">
+                                    <strong>Status:</strong> 
+                                    <input type="text" id="status-input-${userId}-${withdrawId}" value="${withdraw.status || ''}" style="max-width:180px; padding:4px;">
+                                    <button class="btn-update" style="padding:4px 8px; font-size:12px; background:#007bff;" onclick="updateWithdrawStatus('${userId}', '${withdrawId}')">Change Status</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    htmlContent += `</div>`;
+                }
+
+                card.innerHTML = htmlContent;
+                dashboardDiv.appendChild(card);
+            });
+
+        } catch (err) {
+            document.getElementById('main-dashboard').innerText = 'সার্ভার থেকে ডেটা প্রসেস করতে এরর হয়েছে।';
+        }
+    }
+
+    // ইউজারের মূল ব্যালেন্স আপডেট করার ফাংশন
+    async function updateField(userId, fieldName) {
+        const value = document.getElementById(`bal-input-${userId}`).value;
+        if (!value) return alert('দয়া করে সঠিক সংখ্যা ইনপুট দিন!');
+
+        try {
+            const res = await fetch('/api/update-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    userId: userId,
+                    newData: { [fieldName]: parseInt(value) }
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                alert('ইউজার ব্যালেন্স সফলভাবে ডেটাবেজে আপডেট হয়েছে!');
+                loadDashboard();
+            }
+        } catch (err) {
+            alert('আপডেট রিকোয়েস্ট ব্যর্থ হয়েছে!');
+        }
+    }
+
+    // উইথড্র স্ট্যাটাস (যেমন: Approved, Fake Balance, Pending) আপডেট করার ফাংশন
+    async function updateWithdrawStatus(userId, withdrawId) {
+        const newStatus = document.getElementById(`status-input-${userId}-${withdrawId}`).value;
+        
+        try {
+            const res = await fetch('/api/update-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    userId: userId + "/withdrawals/" + withdrawId,
+                    newData: { status: newStatus }
+                })
+            });
+            const data = await res.json();
+            if (data.success) {
+                alert('উইথড্র স্ট্যাটাস পরিবর্তন সফল হয়েছে!');
+                loadDashboard();
+            }
+        } catch (err) {
+            alert('স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে!');
+        }
+    }
+
+    // স্ক্রিন লোড হলে মেইন ফাংশন চালু হবে
+    loadDashboard();
+</script>
+
+</body>
+</html>
